@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101B32">
+  <meta name="description" content="NOEL EXPRESS - A Christmas Pixel Adventure. Five stations. Five challenges. One Christmas miracle.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>NOEL EXPRESS - A Christmas Pixel Adventure</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" width="480" height="270" tabindex="0"
+      aria-label="Noel Express, a pixel-art Christmas adventure game. Use the arrow keys and Enter to play."></canvas>
+  </main>
+
+  <!-- On-screen controls. script.js shows the set each station needs, on touch devices only. -->
+  <div id="pads" data-layout="none" aria-label="Touch controls">
+    <div class="pad-group pad-move">
+      <button type="button" class="pad" data-act="up" aria-label="Up"></button>
+      <button type="button" class="pad" data-act="left" aria-label="Left"></button>
+      <button type="button" class="pad" data-act="right" aria-label="Right"></button>
+      <button type="button" class="pad" data-act="down" aria-label="Down"></button>
+    </div>
+    <div class="pad-group pad-action">
+      <button type="button" class="pad pad-big" data-act="act" aria-label="Jump or interact"></button>
+    </div>
+  </div>
+
+  <p id="rotate-tip">TURN YOUR PHONE SIDEWAYS FOR A BIGGER VIEW</p>
+  <noscript>Noel Express needs JavaScript to run. Please turn it on and reload.</noscript>
+  <script src="script.js"></script>
+</body>
+</html>

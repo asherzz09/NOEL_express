@@ -1,0 +1,122 @@
+/* NOEL EXPRESS - page shell. Everything inside the game is drawn on the canvas. */
+:root {
+  --navy: #101B32;
+  --night: #0b1226;
+  --blue: #263E61;
+  --ice: #91B9CC;
+  --red: #B94F50;
+  --red-dark: #7d3243;
+  --gold: #F3C76A;
+  --snow: #E8E5D8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--night);
+  color: var(--snow);
+  font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#stage { position: fixed; inset: 0; }
+
+/* script.js sets the exact size so one game pixel is a whole number of screen pixels. */
+#game {
+  position: absolute;
+  display: block;
+  width: 480px;
+  height: 270px;
+  background: var(--navy);
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  touch-action: none;
+  outline: none;
+  cursor: default;
+}
+
+/* ---------- Touch controls ---------- */
+#pads { display: none; }
+
+body.touch #pads:not([data-layout="none"]) {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pad-group { display: grid; gap: 6px; pointer-events: none; }
+
+.pad {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--blue);
+  border: 4px solid var(--night);
+  border-radius: 0;
+  box-shadow: inset 0 4px 0 #3d5f8a, inset 0 -6px 0 #182a47;
+  opacity: 0.86;
+}
+.pad.on { background: var(--red); box-shadow: inset 0 6px 0 var(--red-dark); opacity: 1; }
+.pad canvas { width: 28px; height: 28px; image-rendering: pixelated; pointer-events: none; }
+.pad-big { width: 78px; height: 78px; }
+.pad-big canvas { width: 36px; height: 36px; }
+
+/* Rooftop Rush: left, right + jump */
+#pads[data-layout="platform"] .pad-move { grid-template-columns: repeat(2, auto); }
+#pads[data-layout="platform"] [data-act="up"],
+#pads[data-layout="platform"] [data-act="down"] { display: none; }
+#pads[data-layout="platform"] .pad-move .pad { width: 70px; height: 70px; }
+
+/* Sleigh Trouble: one big button in each corner */
+#pads[data-layout="lanes"] .pad-move { display: flex; justify-content: space-between; width: 100%; }
+#pads[data-layout="lanes"] [data-act="up"],
+#pads[data-layout="lanes"] [data-act="down"],
+#pads[data-layout="lanes"] .pad-action { display: none; }
+#pads[data-layout="lanes"] .pad { width: 88px; height: 88px; }
+
+/* The Last Star: four directions + action */
+#pads[data-layout="dpad"] .pad-move { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 0; }
+#pads[data-layout="dpad"] .pad-move .pad { width: 52px; height: 52px; }
+#pads[data-layout="dpad"] [data-act="up"] { grid-area: 1 / 2; }
+#pads[data-layout="dpad"] [data-act="left"] { grid-area: 2 / 1; }
+#pads[data-layout="dpad"] [data-act="right"] { grid-area: 2 / 3; }
+#pads[data-layout="dpad"] [data-act="down"] { grid-area: 3 / 2; }
+
+#rotate-tip { display: none; }
+
+@media (orientation: portrait) {
+  body.touch #pads:not([data-layout="none"]) { bottom: 9vh; }
+  body.touch #rotate-tip {
+    display: block;
+    position: fixed;
+    top: max(6vh, env(safe-area-inset-top));
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--ice);
+  }
+}
+
+noscript { position: fixed; inset: 40% 10% auto; text-align: center; color: var(--gold); }
