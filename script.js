@@ -1789,6 +1789,8 @@ class LanternStage extends Stage {
         const wrong = this.tiles.filter(t => t.path && this.getConnections(t) !== turnMask(TILE_BASE[t.type], t.sol)).length;
         if (wrong >= Math.ceil(used * 0.55) && !this.checkVictory()) break;
       }
+      /* never show a board that fails the check: build another one instead */
+      if (!this.validatePuzzle()) continue;
       this.start = this.tiles.map(t => t.rot);
       this.checkConnections(true);
       return;
@@ -1796,6 +1798,95 @@ class LanternStage extends Stage {
     throw new Error('puzzle generation failed');
   }
   getConnections(t) { return turnMask(TILE_BASE[t.type], t.rot); }
+  /* Clockwise turns needed before a tile joins every side in `need`, or -1 if it never can. */
+  turnsFor(t, need) {
+    for (let k = 0; k < 4; k++) if ((turnMask(TILE_BASE[t.type], t.rot + k) & need) === need) return k;
+    return -1;
+  }
+  /* Finds a way to light every lantern using only the tiles on the board. It ignores the
+     generator's own answer. Returns the sides each tile must join, or null if impossible.
+     `keep` starts from sides that are already in use, so lit lanterns stay lit. */
+  solve(keep) {
+    const n = this.n, need = keep ? keep.slice() : new Array(n * n).fill(0), root = this.src.y * n + this.src.x;
+    const fits = i => this.turnsFor(this.tiles[i], need[i]) >= 0;
+    need[root] |= 8;
+    if (!fits(root)) return null;
+    const joined = need.map(m => m > 0), order = this.targets.filter(t => !(need[t.y * n + t.x] & DIR[t.d][2]));
+    const next = k => {
+      if (k === order.length) return true;
+      const t = order[k], i = t.y * n + t.x, trail = [], was = need[i];
+      /* walk back from the lantern until the path meets the powered network */
+      const walk = c => {
+        if (joined[c]) {
+          trail.forEach(q => { joined[q] = true; });
+          if (next(k + 1)) return true;
+          trail.forEach(q => { joined[q] = false; });
+          return false;
+        }
+        trail.push(c);
+        const x = c % n, y = (c / n) | 0;
+        for (let d = 0; d < 4; d++) {
+          const a = x + DIR[d][0], b = y + DIR[d][1], o = b * n + a, back = DIR[(d + 2) & 3][2];
+          if (a < 0 || b < 0 || a >= n || b >= n || trail.includes(o)) continue;
+          const c0 = need[c], o0 = need[o];
+          need[c] |= DIR[d][2]; need[o] |= back;
+          if (fits(c) && fits(o) && walk(o)) return true;
+          need[c] = c0; need[o] = o0;
+        }
+        trail.pop();
+        return false;
+      };
+      need[i] |= DIR[t.d][2];
+      if (fits(i) && walk(i)) return true;
+      need[i] = was;
+      return false;
+    };
+    return next(0) ? need : null;
+  }
+  /* Solves the scrambled board, plays the answer as real clockwise turns, checks that
+     every lantern lights, then puts the scramble back. */
+  validatePuzzle() {
+    if (this.checkVictory()) return false;
+    const need = this.solve();
+    if (!need) return false;
+    const scramble = this.tiles.map(t => t.rot);
+    this.tiles.forEach((t, i) => { t.rot = (t.rot + this.turnsFor(t, need[i])) & 3; });
+    const ok = this.checkVictory();
+    this.tiles.forEach((t, i) => { t.rot = scramble[i]; });
+    if (ok) this.plan = need;
+    return ok;
+  }
+  /* Sides currently carrying power to the lanterns that are already lit. */
+  litRoutes() {
+    const n = this.n, need = new Array(n * n).fill(0), power = this.tracePower();
+    for (const t of this.targets) {
+      if (!this.isLit(t, power)) continue;
+      let c = this.tileAt(t.x, t.y);
+      need[c.y * n + c.x] |= DIR[t.d][2];
+      while (power.get(c) > 0) {
+        const d = DIR.findIndex(([dx, dy, bit], i) => { const o = this.getConnections(c) & bit ? this.tileAt(c.x + dx, c.y + dy) : null; return o && power.get(o) === power.get(c) - 1 && this.getConnections(o) & DIR[(i + 2) & 3][2]; });
+        const o = this.tileAt(c.x + DIR[d][0], c.y + DIR[d][1]);
+        need[c.y * n + c.x] |= DIR[d][2]; need[o.y * n + o.x] |= DIR[(d + 2) & 3][2];
+        c = o;
+      }
+    }
+    return need;
+  }
+  /* First tile along the route, counting out from the generator, that still needs turning.
+     Everything before it is connected, so once turned it always lights up. */
+  nextMove() {
+    const lit = this.litRoutes();
+    /* if the player lit a lantern another way, plan around their route */
+    if (lit.some((m, i) => m && this.turnsFor(this.tiles[i], this.plan[i] | m) < 0 || m & ~this.plan[i])) this.plan = this.solve(lit) || this.plan;
+    const n = this.n, seen = new Set(), queue = [this.tileAt(this.src.x, this.src.y)];
+    while (queue.length) {
+      const t = queue.shift(), need = this.plan[t.y * n + t.x], turns = this.turnsFor(t, need);
+      seen.add(t);
+      if (turns) return { tile: t, turns };
+      for (const [dx, dy, bit] of DIR) { const o = need & bit ? this.tileAt(t.x + dx, t.y + dy) : null; if (o && !seen.has(o)) queue.push(o); }
+    }
+    return null;
+  }
   tileAt(x, y) { return x >= 0 && y >= 0 && x < this.n && y < this.n ? this.tiles[y * this.n + x] : null; }
   /* Walks outward from the generator and returns every tile with power. */
   tracePower() {
@@ -1839,18 +1930,16 @@ class LanternStage extends Stage {
   hint() {
     if (this.ended || this.tut >= 0 && this.tut < 2) return;
     if (!this.hints) { Sound.sfx('deny'); this.say('NO HINTS LEFT. FOLLOW THE GLOW!', 2); return; }
-    const order = [...this.tiles].filter(t => t.path && this.getConnections(t) !== turnMask(TILE_BASE[t.type], t.sol));
-    if (!order.length) return;
-    order.sort((a, b) => (this.nearPower(b) - this.nearPower(a)));
-    const t = order[0];
-    this.hints--; t.rot = t.sol; t.spin = 1; t.flash = 1.4;
+    const move = this.nextMove();
+    if (!move) return;
+    const t = move.tile;
+    this.hints--; t.rot = (t.rot + move.turns) & 3; t.spin = 1; t.flash = 1.4;
     Sound.sfx('hint');
     this.fx.burst(this.gx + (t.x + 0.5) * this.T, this.gy + (t.y + 0.5) * this.T, 12, [PAL.h, PAL.y]);
     this.checkConnections();
     if (this.tut === 2) { this.tut = 3; this.tutT = 0; }
     if (this.checkVictory()) this.completeStage();
   }
-  nearPower(t) { return (t.x === this.src.x && t.y === this.src.y) || DIR.some(([dx, dy]) => this.power.has(this.tileAt(t.x + dx, t.y + dy))) ? 1 : 0; }
   updateTimer(dt) {
     if (this.ended || (this.tut >= 0 && this.tut < 3)) return;
     const before = Math.ceil(this.time);
